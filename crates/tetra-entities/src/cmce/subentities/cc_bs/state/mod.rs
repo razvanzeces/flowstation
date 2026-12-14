@@ -157,6 +157,11 @@ pub(super) struct ActiveCall {
     pub(super) usage: u8,
     /// True if someone is currently transmitting
     pub(super) tx_active: bool,
+    /// True while the floor is held by a radio on this cell (granted with its address), false
+    /// for a network (Brew) speaker. A local radio can take the floor of a network-origin call
+    /// in hang-time or by late entry; its uplink never refreshes `last_activity_at`, so the
+    /// network-media watchdog must leave the call alone while it talks.
+    pub(super) floor_local: bool,
     /// Energy-economy group-announce batching: set once every affiliated EE member has had a
     /// downlink wake frame covered by an announce re-send (or the bounded window elapsed).
     pub(super) ee_announce_done: bool,
@@ -199,6 +204,7 @@ impl ActiveCall {
             ts,
             usage,
             tx_active: true,
+            floor_local: true,
             ee_announce_done: false,
             ee_announce_covered: std::collections::HashSet::new(),
             formal_state: CcFormalState::Idle
@@ -234,6 +240,7 @@ impl ActiveCall {
             ts,
             usage,
             tx_active: true,
+            floor_local: false,
             ee_announce_done: false,
             ee_announce_covered: std::collections::HashSet::new(),
             formal_state: CcFormalState::Idle
@@ -295,6 +302,7 @@ impl ActiveCall {
     pub(super) fn grant_floor(&mut self, source_issi: u32, speaker_addr: Option<TetraAddress>) {
         self.source_issi = source_issi;
         self.tx_active = true;
+        self.floor_local = speaker_addr.is_some();
         self.hangtime_start = None;
         self.queued_tx_demand = None;
 
